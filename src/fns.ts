@@ -337,10 +337,10 @@ export const getPaid = createServerFn({ method: 'GET' })
 // ---------- voice ----------
 
 export const startVoice = createServerFn({ method: 'POST' })
-  .validator(z.object({ phone: z.string().trim().max(30).optional() }).optional())
+  .validator(z.object({ phone: z.string().trim().max(30).optional(), lang: z.enum(['en', 'es', 'am']).optional() }).optional())
   .handler(async ({ data }) => {
     await boot()
-    return (await import('./server/api/customer')).voiceSession({ phone: data?.phone || undefined })
+    return (await import('./server/api/customer')).voiceSession({ phone: data?.phone || undefined, lang: data?.lang })
   })
 
 export const voiceToolCall = createServerFn({ method: 'POST' })

@@ -12,6 +12,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/book')({
@@ -92,6 +93,10 @@ function Choice({
   )
 }
 
+/** Languages the receptionist speaks, each named in its own language. */
+const LANGS = { en: 'English', es: 'Español', am: 'አማርኛ' } as const
+type CallLang = keyof typeof LANGS
+
 function CallPanel() {
   const [state, setState] = useState<VoiceState>('idle')
   const [err, setErr] = useState<string | null>(null)
@@ -102,9 +107,12 @@ function CallPanel() {
   const end = useRef<HTMLDivElement>(null)
   // remembered on this device only, so a caller who rings back is recognised without retyping
   const [phone, setPhone] = useState('')
+  const [lang, setLang] = useState<CallLang>('en')
   useEffect(() => {
     try {
       setPhone(localStorage.getItem('caller-phone') ?? '')
+      const l = localStorage.getItem('caller-lang')
+      if (l && l in LANGS) setLang(l as CallLang)
     } catch {}
   }, [])
   // the transcript stays folded away unless the caller opens it
@@ -135,8 +143,9 @@ function CallPanel() {
     })
     try {
       if (phone.trim()) localStorage.setItem('caller-phone', phone.trim())
+      localStorage.setItem('caller-lang', lang)
     } catch {}
-    await call.current.start(phone.trim())
+    await call.current.start(phone.trim(), lang)
   }
   const live = state === 'live'
   const sources = useCallback(() => [call.current?.micAnalyser ?? null, call.current?.outAnalyser ?? null], [])
@@ -165,6 +174,18 @@ function CallPanel() {
             </Button>
           ) : (
             <div className="mt-6 w-full space-y-3 text-left">
+              <div>
+                <Label id="call-lang" className="mb-1.5">
+                  Language
+                </Label>
+                <ToggleGroup type="single" variant="outline" value={lang} onValueChange={(v) => v && setLang(v as CallLang)} aria-labelledby="call-lang" className="w-full">
+                  {(Object.keys(LANGS) as CallLang[]).map((k) => (
+                    <ToggleGroupItem key={k} value={k} lang={k} className="h-10 flex-1">
+                      {LANGS[k]}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
+              </div>
               <div>
                 <Label htmlFor="caller-phone" className="mb-1.5">
                   Your phone number <span className="font-normal text-muted-foreground">(optional)</span>

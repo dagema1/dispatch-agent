@@ -57,7 +57,7 @@ export class VoiceCall {
   ) {}
 
   /** `phone`: the number the caller typed, so the receptionist can recognise a repeat caller. */
-  async start(phone?: string) {
+  async start(phone?: string, lang: 'en' | 'es' | 'am' = 'en') {
     this.on.state('connecting')
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({
@@ -67,7 +67,7 @@ export class VoiceCall {
           noiseSuppression: true,
         },
       })
-      const cfg = await startVoice({ data: { phone: phone || undefined } })
+      const cfg = await startVoice({ data: { phone: phone || undefined, lang } })
       this.callId = cfg.callId
       const ai = new GoogleGenAI({
         apiKey: cfg.token,
@@ -110,7 +110,7 @@ export class VoiceCall {
             role: 'user',
             parts: [
               {
-                text: '(The caller has just connected. Greet them briefly and ask how you can help.)',
+                text: `(The caller has just connected. Greet them briefly${lang === 'am' ? ' in Amharic' : lang === 'es' ? ' in Spanish' : ''} and ask how you can help.)`,
               },
             ],
           },

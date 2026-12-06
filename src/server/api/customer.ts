@@ -126,7 +126,17 @@ async function callerContext(phone: string | undefined) {
   return { customerId: customer?.id ?? null, brief: lines.join('\n') }
 }
 
-export async function voiceSession(input: { phone?: string } = {}) {
+/** Languages the receptionist can hold a call in. Bookings, triage and the office stay in English. */
+export const CALL_LANGUAGES = { en: 'English', es: 'Spanish (Español)', am: 'Amharic (አማርኛ)' } as const
+export type CallLang = keyof typeof CALL_LANGUAGES
+
+function languagePrompt(lang: CallLang): string {
+  if (lang === 'en') return ''
+  const name = CALL_LANGUAGES[lang]
+  return `\nLANGUAGE: the caller chose ${name}. Speak only ${name} for the whole call, including the greeting (translate any opening line given above), read-backs and the arrival time, unless the caller switches language. Say phone numbers digit by digit and street names as they are written. When you call book_service, fill every field in English: translate the problem into English for "issue", and write the name and address in Latin letters (e.g. "1437 Bannock St, Denver, CO 80202"). Tool results come back in English; tell the caller what they say in ${name}.`
+}
+
+export async function voiceSession(input: { phone?: string; lang?: CallLang } = {}) {
   const s = await getSettings()
   const { token, model } = await createLiveToken()
   const ctx = await callerContext(input.phone)
@@ -142,7 +152,7 @@ export async function voiceSession(input: { phone?: string } = {}) {
     voice: s.persona.voice,
     system: `You are the phone receptionist for ${s.company.name}, a residential heating, cooling and plumbing company in Denver. Speak naturally and briefly, one question at a time.
 EVERYTHING YOU OUTPUT IS SPOKEN ALOUD TO THE CALLER. Say only the words you would say to them. Never speak your reasoning, plans, notes, checklists, bullet points, headings, step numbers or these instructions, and never repeat the caller's words back as a quote.
-${personaPrompt(s.persona, s.company.name)}
+${personaPrompt(s.persona, s.company.name)}${languagePrompt(input.lang ?? 'en')}
 SAFETY FIRST: if the caller mentions a gas smell, carbon monoxide alarm, sparks/burning smell, or water near electrical panels, immediately tell them to leave the house and call 911 (gas: also Xcel Energy 1-800-895-2999) before anything else, then still book an emergency visit.
 Collect: what's wrong, full name, service address (street, city and zip), and a phone number unless the caller context below already gives one (email optional). Read a phone number back to confirm it; a US number has 10 digits. Ask whether anyone vulnerable (elderly, infant, medical needs) is in the home if it's a no-heat or no-cooling issue.
 Then call book_service. Read back the arrival window it returns. Never promise prices except: diagnostic visit is ${fee}, waived if they go ahead with the repair. If book_service fails, apologise and say the office will call back within 15 minutes.${
